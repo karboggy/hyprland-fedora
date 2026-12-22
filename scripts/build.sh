@@ -67,6 +67,42 @@ apply_component_patches() {
     done
 }
 
+build_lua55() {
+    local lua_version=5.5.1
+    local package_root=/out/packages/lua5.5
+    local include_dir="${INSTALL_PREFIX}/include/lua5.5"
+    local lib_dir="${INSTALL_PREFIX}/lib64"
+    local root
+
+    git clone --depth 1 --branch "v${lua_version}" https://github.com/lua/lua.git /src/lua5.5
+    cd /src/lua5.5
+    make -j"$(nproc)" MYCFLAGS="-std=c99 -DLUA_USE_LINUX -fPIC" liblua.a
+    gcc -shared -Wl,-soname,liblua5.5.so.0 -o liblua5.5.so.0 \
+        -Wl,--whole-archive liblua.a -Wl,--no-whole-archive -lm -ldl
+
+    # Lua includes this C++ wrapper in the release tarball, but not in its Git repo.
+    cat > lua.hpp <<'EOF'
+extern "C" {
+#include "lua.h"
+#include "lualib.h"
+#include "lauxlib.h"
+}
+EOF
+    for root in "" "$package_root"; do
+        install -Dm755 liblua5.5.so.0 "${root}${lib_dir}/liblua5.5.so.0"
+        ln -sfn liblua5.5.so.0 "${root}${lib_dir}/liblua5.5.so"
+        install -Dm644 lua.h lua.hpp luaconf.h lauxlib.h lualib.h -t "${root}${include_dir}"
+        mkdir -p "${root}${lib_dir}/pkgconfig"
+        cat > "${root}${lib_dir}/pkgconfig/lua5.5.pc" <<EOF
+Name: Lua 5.5
+Description: Lua 5.5 C library
+Version: ${lua_version}
+Cflags: -I${include_dir}
+Libs: -L${lib_dir} -llua5.5
+EOF
+    done
+}
+
 REF_WAYLAND_PROTOCOLS="${REF_WAYLAND_PROTOCOLS:-1.49}"
 
 qt6_qml_install_dir() {
@@ -195,6 +231,24 @@ DESTDIR=/out/packages/hyprtoolkit cmake --install build
 git clone --recursive https://github.com/hyprwm/Hyprland.git /src/hyprland
 cd /src/hyprland
 checkout_ref HYPRLAND
+
+# Newer Hyprland refs require the separately released hyprtoolkit Lua bindings.
+if grep -q 'hyprtoolkit-lua>=' CMakeLists.txt; then
+    if ! pkg-config --exists 'lua >= 5.5' 'lua < 5.6'; then
+        build_lua55
+    fi
+
+    git clone https://github.com/hyprwm/hyprtoolkit-lua.git /src/hyprtoolkit-lua
+    cd /src/hyprtoolkit-lua
+    checkout_ref HYPRTOOLKIT_LUA
+    apply_component_patches hyprtoolkit_lua
+    cmake -B build -S . ${CMAKE_COMMON_FLAGS} -DBUILD_TESTING=OFF
+    cmake --build build -j"$(nproc)"
+    cmake --install build
+    DESTDIR=/out/packages/hyprtoolkit-lua cmake --install build
+    cd /src/hyprland
+fi
+
 apply_component_patches hyprland
 git submodule update --init --recursive
 cmake -B build -G Ninja ${CMAKE_COMMON_FLAGS} -DNO_TESTS=TRUE -DBUILD_TESTING=FALSE

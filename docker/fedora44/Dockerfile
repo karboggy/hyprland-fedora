@@ -48,6 +48,7 @@ RUN dnf -y update && \
         libxcb-devel \
         libxkbcommon-devel \
         libzip-devel \
+        make \
         mesa-libEGL-devel \
         mesa-libgbm-devel \
         meson \
