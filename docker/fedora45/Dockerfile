@@ -21,6 +21,7 @@ RUN dnf -y update && \
         file-libs \
         gcc \
         gcc-c++ \
+        giflib-devel \
         git \
         glib2-devel \
         glslang \
