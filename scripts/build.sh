@@ -353,7 +353,7 @@ DESTDIR=/out/packages/hyprlauncher cmake --install build
 git clone https://github.com/hyprwm/xdg-desktop-portal-hyprland.git /src/xdg-desktop-portal-hyprland
 cd /src/xdg-desktop-portal-hyprland
 checkout_ref XDG_DESKTOP_PORTAL_HYPRLAND
-cmake -B build -S . ${CMAKE_COMMON_FLAGS}
+cmake -B build -S . ${CMAKE_COMMON_FLAGS} -DBUILD_TESTING=OFF
 cmake --build build -j$(nproc)
 cmake --install build
 DESTDIR=/out/packages/xdg-desktop-portal-hyprland cmake --install build
